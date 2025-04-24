@@ -1,13 +1,17 @@
 package com.example.rvce_autologin
 
 import android.content.Context
+import androidx.work.*
 import androidx.work.Worker
 import androidx.work.WorkerParameters
 import com.example.rvce_autologin.utils.Logger
 import com.example.rvcelogin.MainActivity
 import okhttp3.*
 import java.io.IOException
+import java.security.SecureRandom
+import java.security.cert.X509Certificate
 import java.util.regex.Pattern
+import javax.net.ssl.*
 
 class RVCEAutoLoginWorker(
     context: Context,
@@ -16,11 +20,51 @@ class RVCEAutoLoginWorker(
 
     companion object {
         private const val TAG = "RVCEAutoLoginWorker"
+        private const val UNIQUE_WORK_NAME = "rvce_auto_login_work"
+        
+        /**
+         * Enqueues the RVCEAutoLoginWorker with uniqueness constraints
+         * to ensure only one instance runs at a time.
+         * 
+         * @param context The application context
+         * @return WorkInfo.State of the current or newly enqueued work
+         */
+        fun enqueueUniqueWork(context: Context): Operation {
+            Logger.i(TAG, "Enqueueing unique work with name $UNIQUE_WORK_NAME")
+            
+            val workRequest = OneTimeWorkRequestBuilder<RVCEAutoLoginWorker>()
+                .build()
+                
+            // This will ignore new work requests if one with the same name is already pending or running
+            return WorkManager.getInstance(context)
+                .enqueueUniqueWork(
+                    UNIQUE_WORK_NAME,
+                    ExistingWorkPolicy.KEEP,
+                    workRequest
+                )
+        }
     }
+
+    // Create a trust manager that doesn't validate certificate chains
+    private val trustAllCerts = arrayOf<TrustManager>(object : X509TrustManager {
+        override fun checkClientTrusted(chain: Array<X509Certificate>, authType: String) {}
+        override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String) {}
+        override fun getAcceptedIssuers(): Array<X509Certificate> = arrayOf()
+    })
+
+    // Install the all-trusting trust manager
+    private val sslContext = SSLContext.getInstance("TLS").apply {
+        init(null, trustAllCerts, SecureRandom())
+    }
+    
+    // Create all-trusting host name verifier
+    private val hostnameVerifier = HostnameVerifier { _, _ -> true }
 
     private val client = OkHttpClient.Builder()
         .followRedirects(true)
         .followSslRedirects(true)
+        .sslSocketFactory(sslContext.socketFactory, trustAllCerts[0] as X509TrustManager)
+        .hostnameVerifier(hostnameVerifier)
         .build()
 
     override fun doWork(): Result {
@@ -61,6 +105,10 @@ class RVCEAutoLoginWorker(
         client.newCall(checkRequest).execute().use { response ->
             val responseBody = response.body?.string() ?: ""
             
+            // Log response details
+            Logger.d(TAG, "Check connection response code: ${response.code}")
+            Logger.d(TAG, "Check connection response body: ${responseBody}")
+            
             // Update the logging
             if (response.code == 200) {
                 Logger.i(TAG, "Already connected to the network")
@@ -97,6 +145,10 @@ class RVCEAutoLoginWorker(
                 
             client.newCall(loginPageRequest).execute().use { loginPageResponse ->
                 val loginPageBody = loginPageResponse.body?.string() ?: ""
+                
+                // Log login page response
+                Logger.d(TAG, "Login page response code: ${loginPageResponse.code}")
+                Logger.d(TAG, "Login page response body: ${loginPageBody}")
                 
                 // Extract form values
                 val redirPattern = Pattern.compile("<input type=\"hidden\" name=\"4Tredir\" value=\"([^\"]+)\"")
@@ -141,7 +193,9 @@ class RVCEAutoLoginWorker(
                     .build()
                 
                 client.newCall(loginSubmitRequest).execute().use { loginSubmitResponse ->
+                    val loginResponseBody = loginSubmitResponse.body?.string() ?: ""
                     Logger.d(TAG, "Login response code: ${loginSubmitResponse.code}")
+                    Logger.d(TAG, "Login response body: ${loginResponseBody}")
                     Logger.d(TAG, "Login attempt completed")
                 }
             }
