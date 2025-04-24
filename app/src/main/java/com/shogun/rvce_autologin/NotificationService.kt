@@ -9,6 +9,7 @@ import android.content.Intent
 import android.graphics.Color
 import android.os.Build
 import android.os.IBinder
+import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import com.shogun.rvce_autologin.utils.Logger
 import com.shogun.rvcelogin.MainActivity
@@ -21,10 +22,25 @@ class NotificationService : Service() {
         private const val NOTIFICATION_ID = 1001
         private const val CHANNEL_ID = "rvce_login_channel"
         private const val CHANNEL_NAME = "RVCE Auto Login"
-        const val ACTION_LOGIN = "com.example.rvce_autologin.ACTION_LOGIN"
-        const val ACTION_STOP_SERVICE = "com.example.rvce_autologin.ACTION_STOP_SERVICE"
+        const val ACTION_LOGIN = "com.shogun.rvce_autologin.ACTION_LOGIN"
+        const val ACTION_STOP_SERVICE = "com.shogun.rvce_autologin.ACTION_STOP_SERVICE"
         
+        /**
+         * Starts the notification service if credentials are available.
+         * Shows a toast message if credentials are missing.
+         */
         fun startService(context: Context) {
+            // Check if credentials exist first
+            if (!RVCEAutoLoginWorker.hasValidCredentials(context)) {
+                Logger.w("NotificationService", "Cannot start service - credentials missing")
+                Toast.makeText(
+                    context,
+                    "Please enter and save your credentials first",
+                    Toast.LENGTH_LONG
+                ).show()
+                return
+            }
+            
             val intent = Intent(context, NotificationService::class.java)
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -48,6 +64,19 @@ class NotificationService : Service() {
     override fun onCreate() {
         super.onCreate()
         Logger.i("NotificationService", "Service created")
+        
+        // Double-check credentials again when creating service
+        if (!RVCEAutoLoginWorker.hasValidCredentials(applicationContext)) {
+            Logger.w("NotificationService", "No credentials found when creating service")
+            Toast.makeText(
+                applicationContext,
+                "No credentials found. Please enter and save your credentials.",
+                Toast.LENGTH_LONG
+            ).show()
+            stopSelf()
+            return
+        }
+        
         notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         createNotificationChannel()
         
@@ -158,8 +187,27 @@ class NotificationService : Service() {
     }
     
     private fun performLogin() {
+        // Check credentials first
+        if (!RVCEAutoLoginWorker.hasValidCredentials(applicationContext)) {
+            Logger.w("NotificationService", "Cannot perform login - credentials missing")
+            updateNotification("Error: No credentials")
+            
+            // Show toast message
+            Toast.makeText(
+                applicationContext, 
+                "Please enter and save your credentials first", 
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+    
         // Start a one-time worker to perform login
-        RVCEAutoLoginWorker.enqueueUniqueWork(applicationContext)
+        val operation = RVCEAutoLoginWorker.enqueueUniqueWork(applicationContext)
+        if (operation == null) {
+            updateNotification("Error: Login failed")
+            return
+        }
+        
         Logger.i("NotificationService", "Manual login initiated")
         
         // Update notification with login status

@@ -27,9 +27,14 @@ class RVCEAutoLoginWorker(
          * to ensure only one instance runs at a time.
          * 
          * @param context The application context
-         * @return WorkInfo.State of the current or newly enqueued work
+         * @return Operation if work was enqueued, or null if credentials are missing
          */
-        fun enqueueUniqueWork(context: Context): Operation {
+        fun enqueueUniqueWork(context: Context): Operation? {
+            if (!hasValidCredentials(context)) {
+                Logger.w(TAG, "Cannot enqueue work - credentials missing")
+                return null
+            }
+            
             Logger.i(TAG, "Enqueueing unique work with name $UNIQUE_WORK_NAME")
             
             val workRequest = OneTimeWorkRequestBuilder<RVCEAutoLoginWorker>()
@@ -42,6 +47,19 @@ class RVCEAutoLoginWorker(
                     ExistingWorkPolicy.KEEP,
                     workRequest
                 )
+        }
+        
+        /**
+         * Checks if valid credentials exist in shared preferences
+         */
+        fun hasValidCredentials(context: Context): Boolean {
+            val sharedPreferences = context.getSharedPreferences(
+                MainActivity.PREFS_NAME,
+                Context.MODE_PRIVATE
+            )
+            val username = sharedPreferences.getString(MainActivity.USERNAME_KEY, "") ?: ""
+            val password = sharedPreferences.getString(MainActivity.PASSWORD_KEY, "") ?: ""
+            return username.isNotEmpty() && password.isNotEmpty()
         }
     }
 
@@ -80,7 +98,7 @@ class RVCEAutoLoginWorker(
         val password = sharedPreferences.getString(MainActivity.PASSWORD_KEY, "") ?: ""
         
         if (username.isEmpty() || password.isEmpty()) {
-            Logger.e(TAG, "No credentials found")
+            Logger.e(TAG, "No credentials found, cannot proceed with login")
             return Result.failure()
         }
         
