@@ -110,7 +110,7 @@ class RVCEAutoLoginWorker(
             Logger.d(TAG, "Check connection response body: ${responseBody}")
             
             // Update the logging
-            if (response.code == 200) {
+            if (response.code == 200 && !responseBody.contains("fgtauth")) {
                 Logger.i(TAG, "Already connected to the network")
                 return
             }

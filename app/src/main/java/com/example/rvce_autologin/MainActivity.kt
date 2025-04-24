@@ -43,8 +43,9 @@ class MainActivity : AppCompatActivity() {
         const val WORK_TAG = "RVCE_LOGIN_WORK"
         const val AUTO_LOGIN_ENABLED_KEY = "AUTO_LOGIN_ENABLED"
         private const val NOTIFICATION_PERMISSION_REQUEST_CODE = 100
+        private const val FGS_PERMISSION_REQUEST_CODE = 101
     }
-
+    
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.main_activity)
@@ -63,6 +64,11 @@ class MainActivity : AppCompatActivity() {
 
         // Load saved credentials
         loadCredentials()
+        
+        // Ask for notification permission when app starts
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            promptForNotificationPermission()
+        }
         
         // Check if auto login was previously enabled
         if (sharedPreferences.getBoolean(AUTO_LOGIN_ENABLED_KEY, false)) {
@@ -152,12 +158,13 @@ class MainActivity : AppCompatActivity() {
     }
     
     private fun checkNotificationPermission() {
+        // First check for notification permission
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             when {
                 ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == 
                         PackageManager.PERMISSION_GRANTED -> {
-                    // Permission already granted
-                    startNotificationService()
+                    // Notification permission granted, now check for FGS permission
+                    checkForegroundServicePermission()
                 }
                 ActivityCompat.shouldShowRequestPermissionRationale(this, Manifest.permission.POST_NOTIFICATIONS) -> {
                     // Show rationale and then request
@@ -173,7 +180,46 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         } else {
-            // For older Android versions, no runtime permission needed
+            // For older Android versions, check FGS permission
+            checkForegroundServicePermission()
+        }
+    }
+    
+    private fun showNotificationPermissionDialog() {
+        AlertDialog.Builder(this)
+            .setTitle("Permission Required")
+            .setMessage("We need notification permission to show the login button in your notification bar. This allows you to log in quickly without opening the app.")
+            .setPositiveButton("Grant Permission") { _, _ ->
+                ActivityCompat.requestPermissions(
+                    this,
+                    arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                    NOTIFICATION_PERMISSION_REQUEST_CODE
+                )
+            }
+            .setNegativeButton("Cancel") { dialog, _ ->
+                dialog.dismiss()
+                Toast.makeText(this, "Notification features won't work without permission", Toast.LENGTH_LONG).show()
+            }
+            .show()
+    }
+    
+    private fun checkForegroundServicePermission() {
+        // For Android 14+ (API 34+), check for foreground service permission
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) { // API 34
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.FOREGROUND_SERVICE_DATA_SYNC) == 
+                    PackageManager.PERMISSION_GRANTED) {
+                // Both permissions granted, start service
+                startNotificationService()
+            } else {
+                // Request FGS permission
+                ActivityCompat.requestPermissions(
+                    this,
+                    arrayOf(Manifest.permission.FOREGROUND_SERVICE_DATA_SYNC),
+                    FGS_PERMISSION_REQUEST_CODE
+                )
+            }
+        } else {
+            // For Android 13 or lower, no FGS permission needed
             startNotificationService()
         }
     }
@@ -185,35 +231,62 @@ class MainActivity : AppCompatActivity() {
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         
-        if (requestCode == NOTIFICATION_PERMISSION_REQUEST_CODE) {
-            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                Logger.i("MainActivity", "Notification permission granted")
-                startNotificationService()
-            } else {
-                Logger.w("MainActivity", "Notification permission denied")
-                Toast.makeText(
-                    this,
-                    "Notification permission denied. Persistent notification won't appear.",
-                    Toast.LENGTH_LONG
-                ).show()
+        when (requestCode) {
+            NOTIFICATION_PERMISSION_REQUEST_CODE -> {
+                if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                    Logger.i("MainActivity", "Notification permission granted")
+                    // Now check for FGS permission
+                    checkForegroundServicePermission()
+                } else {
+                    Logger.w("MainActivity", "Notification permission denied")
+                    Toast.makeText(
+                        this,
+                        "Notification permission denied. Persistent notification won't appear.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+            FGS_PERMISSION_REQUEST_CODE -> {
+                if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                    Logger.i("MainActivity", "Foreground service permission granted")
+                    startNotificationService()
+                } else {
+                    Logger.w("MainActivity", "Foreground service permission denied")
+                    Toast.makeText(
+                        this,
+                        "Cannot show persistent notification without required permissions.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
             }
         }
     }
     
-    private fun showNotificationPermissionDialog() {
+    /**
+     * Shows a dialog explaining why the app needs notification permission
+     * and prompts the user to grant it
+     */
+    private fun promptForNotificationPermission() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == 
+                PackageManager.PERMISSION_GRANTED) {
+            return  // Permission already granted
+        }
+        
         AlertDialog.Builder(this)
-            .setTitle("Notification Permission")
-            .setMessage("To show the login button in notification bar, we need notification permission.")
-            .setPositiveButton("Grant") { _, _ ->
+            .setTitle("Enable Notifications")
+            .setMessage("This app provides a convenient login button in the notification bar. Would you like to enable notifications to use this feature?")
+            .setPositiveButton("Enable") { _, _ ->
                 ActivityCompat.requestPermissions(
                     this,
                     arrayOf(Manifest.permission.POST_NOTIFICATIONS),
                     NOTIFICATION_PERMISSION_REQUEST_CODE
                 )
             }
-            .setNegativeButton("Skip") { _, _ ->
-                Toast.makeText(this, "No notification will be shown", Toast.LENGTH_SHORT).show()
+            .setNegativeButton("Not Now") { dialog, _ ->
+                dialog.dismiss()
+                Toast.makeText(this, "You can enable notifications later in Settings", Toast.LENGTH_LONG).show()
             }
+            .setCancelable(false)  // User must make a choice
             .show()
     }
     
