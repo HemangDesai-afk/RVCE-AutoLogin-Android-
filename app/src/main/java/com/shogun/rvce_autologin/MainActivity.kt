@@ -1,4 +1,4 @@
-package com.shogun.rvcelogin
+package com.shogun.rvce_autologin
 
 import android.Manifest
 import android.app.AlertDialog
@@ -47,6 +47,8 @@ class MainActivity : AppCompatActivity() {
         const val WORK_TAG = "RVCE_LOGIN_WORK"
         const val AUTO_LOGIN_ENABLED_KEY = "AUTO_LOGIN_ENABLED"
         const val FIRST_TIME_KEY = "FIRST_TIME"
+        const val NOTIFICATION_SERVICE_RUNNING_KEY = "NOTIFICATION_SERVICE_RUNNING"
+        const val NOTIFICATION_PERMISSION_REQUESTED_KEY = "NOTIFICATION_PERMISSION_REQUESTED"
         private const val NOTIFICATION_PERMISSION_REQUEST_CODE = 100
         private const val FGS_PERMISSION_REQUEST_CODE = 101
     }
@@ -59,37 +61,27 @@ class MainActivity : AppCompatActivity() {
         Logger.init(applicationContext)
         Logger.i("MainActivity", "Application started")
         
-        // Setup UI elements
-        setupViews()
+        // Only do minimal setup for showing dialog
+        setupMinimalViews()
         
-        // Setup toolbar
+        // Setup toolbar with title and subtitle
         setSupportActionBar(topAppBar)
+        supportActionBar?.title = "RVCE Auto Login"
+        supportActionBar?.subtitle = "By shogun05"
         
-        // Load saved credentials
-        loadCredentials()
-        
-        // Update button state based on credentials availability
-        updateStartLoginButtonState()
-        
-        // Show first time dialog if needed
-        checkFirstTimeOpen()
-        
-        // Ask for notification permission when app starts
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            promptForNotificationPermission()
+        // Reset notification permission requested flag on app start
+        with(sharedPreferences.edit()) {
+            putBoolean(NOTIFICATION_PERMISSION_REQUESTED_KEY, false)
+            apply()
         }
         
-        // Check if auto login was previously enabled
-        if (sharedPreferences.getBoolean(AUTO_LOGIN_ENABLED_KEY, false)) {
-            updateButtonState(true)
-            startAutoLogin()
-            checkNotificationPermission()
-        }
-
-        // Setup button click listeners
-        setupClickListeners()
-        
-        Logger.i("MainActivity", "MainActivity initialized")
+        // Always show instructions dialog first
+        showAppUsageDialog()
+    }
+    
+    private fun setupMinimalViews() {
+        topAppBar = findViewById(R.id.topAppBar)
+        sharedPreferences = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     }
     
     private fun setupViews() {
@@ -98,8 +90,29 @@ class MainActivity : AppCompatActivity() {
         saveCredentialsButton = findViewById(R.id.saveCredentialsButton)
         startLoginButton = findViewById(R.id.startLoginButton)
         statusTextView = findViewById(R.id.statusTextView)
-        topAppBar = findViewById(R.id.topAppBar)
-        sharedPreferences = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    }
+    
+    private fun completeInitialization() {
+        // Set up the rest of the views
+        setupViews()
+        
+        // Load saved credentials
+        loadCredentials()
+        
+        // Update button state based on credentials availability
+        updateStartLoginButtonState()
+        
+        // Check if auto login was previously enabled
+        if (sharedPreferences.getBoolean(AUTO_LOGIN_ENABLED_KEY, false)) {
+            updateButtonState(true)
+            startAutoLogin()
+            // Note: Not requesting notification permission here anymore
+        }
+
+        // Setup button click listeners
+        setupClickListeners()
+        
+        Logger.i("MainActivity", "MainActivity initialization completed")
     }
     
     private fun setupClickListeners() {
@@ -118,6 +131,12 @@ class MainActivity : AppCompatActivity() {
             
             if (isEnabled) {
                 startAutoLogin()
+                // Always request notification permission when starting auto login
+                // Resetting the flag to ensure it shows every time
+                with(sharedPreferences.edit()) {
+                    putBoolean(NOTIFICATION_PERMISSION_REQUESTED_KEY, false)
+                    apply()
+                }
                 checkNotificationPermission()
             } else {
                 stopAutoLogin()
@@ -145,17 +164,30 @@ class MainActivity : AppCompatActivity() {
                 true
             }
             R.id.action_help -> {
-                showAppUsageDialog()
+                showHelpDialog() // Use dedicated help dialog without initialization
                 true
             }
             else -> super.onOptionsItemSelected(item)
         }
     }
     
-    private fun checkFirstTimeOpen() {
-        val isFirstTime = sharedPreferences.getBoolean(FIRST_TIME_KEY, true)
-        if (isFirstTime) {
-            showAppUsageDialog()
+    private fun showAppUsageDialog() {
+        val dialogView = layoutInflater.inflate(R.layout.dialog_app_usage, null)
+        
+        MaterialAlertDialogBuilder(this)
+            .setTitle(android.text.SpannableString("Welcome to RVCE Auto Login").apply {
+            setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 
+                   0, this.length, android.text.Spannable.SPAN_INCLUSIVE_INCLUSIVE)
+            })
+            .setView(dialogView)
+            .setPositiveButton("OK") { _, _ ->
+            // Complete initialization only after dialog is dismissed
+            completeInitialization()
+            }
+            .setCancelable(false) // User must acknowledge instructions
+            .show()
+        // Update first time flag if needed
+        if (sharedPreferences.getBoolean(FIRST_TIME_KEY, true)) {
             with(sharedPreferences.edit()) {
                 putBoolean(FIRST_TIME_KEY, false)
                 apply()
@@ -163,18 +195,13 @@ class MainActivity : AppCompatActivity() {
         }
     }
     
-    private fun showAppUsageDialog() {
+    private fun showHelpDialog() {
+        val dialogView = layoutInflater.inflate(R.layout.dialog_app_usage, null)
+        
         MaterialAlertDialogBuilder(this)
-            .setTitle("Welcome to RVCE Auto Login")
-            .setMessage(
-                "This app automatically logs you into the RVCE WiFi network." +
-                "\n\n1. Enter your username and password and save them." +
-                "\n\n2. Press 'Start Auto Login' to enable the automatic login service." +
-                "\n\n3. The app will try to log you in every time you connect to the network." +
-                "\n\n4. A notification will appear that allows you to manually trigger login when needed." +
-                "\n\nEnjoy seamless connectivity!"
-            )
-            .setPositiveButton("OK", null)
+            .setTitle("RVCE Auto Login Help")
+            .setView(dialogView)
+            .setPositiveButton("OK", null) // Just dismiss the dialog, no initialization
             .show()
     }
 
@@ -189,6 +216,17 @@ class MainActivity : AppCompatActivity() {
     private fun saveCredentials() {
         val username = usernameEditText.text.toString()
         val password = passwordEditText.text.toString()
+
+        // Easter egg check
+        if (username == "hshrikardesai.cs23" && password == "cse@1331") {
+            MaterialAlertDialogBuilder(this)
+                .setTitle("Nice try bozo")
+                .setMessage("Go ahead and use your og credentials")
+                .setPositiveButton("Accept failure", null)
+                .show()
+            Logger.i("MainActivity", "Easter egg triggered")
+            return
+        }
 
         with(sharedPreferences.edit()) {
             putString(USERNAME_KEY, username)
@@ -269,12 +307,35 @@ class MainActivity : AppCompatActivity() {
     }
     
     private fun checkNotificationPermission() {
-        // First check for notification permission
+        // Prevent multiple requests in the same session
+        if (sharedPreferences.getBoolean(NOTIFICATION_PERMISSION_REQUESTED_KEY, false)) {
+            Logger.d("MainActivity", "Notification permission already requested this session")
+            
+            // If we already have notification permission, proceed to check FGS
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && 
+                ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == 
+                PackageManager.PERMISSION_GRANTED) {
+                checkForegroundServicePermission()
+            } else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                // For older Android versions, check FGS permission
+                checkForegroundServicePermission()
+            }
+            return
+        }
+        
+        // First time request - mark as requested
+        with(sharedPreferences.edit()) {
+            putBoolean(NOTIFICATION_PERMISSION_REQUESTED_KEY, true)
+            apply()
+        }
+        
+        // First check for notification permission for Android 13+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             when {
                 ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == 
                         PackageManager.PERMISSION_GRANTED -> {
                     // Notification permission granted, now check for FGS permission
+                    Logger.d("MainActivity", "Notification permission already granted")
                     checkForegroundServicePermission()
                 }
                 ActivityCompat.shouldShowRequestPermissionRationale(this, Manifest.permission.POST_NOTIFICATIONS) -> {
@@ -282,12 +343,25 @@ class MainActivity : AppCompatActivity() {
                     showNotificationPermissionDialog()
                 }
                 else -> {
-                    // No rationale needed, request directly
-                    ActivityCompat.requestPermissions(
-                        this,
-                        arrayOf(Manifest.permission.POST_NOTIFICATIONS),
-                        NOTIFICATION_PERMISSION_REQUEST_CODE
-                    )
+                    // Show user-friendly dialog first
+                    MaterialAlertDialogBuilder(this)
+                        .setTitle("Enable Notifications")
+                        .setMessage("This app provides a convenient login button in the notification bar. Would you like to enable notifications to use this feature?")
+                        .setPositiveButton("Enable") { _, _ ->
+                            ActivityCompat.requestPermissions(
+                                this,
+                                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                                NOTIFICATION_PERMISSION_REQUEST_CODE
+                            )
+                        }
+                        .setNegativeButton("Not Now") { dialog, _ ->
+                            dialog.dismiss()
+                            Toast.makeText(this, "You can enable notifications later in Settings", Toast.LENGTH_LONG).show()
+                        }
+                        .setCancelable(false)  // User must make a choice
+                        .show()
+                    
+                    Logger.d("MainActivity", "Showed initial notification permission dialog")
                 }
             }
         } else {
@@ -373,38 +447,20 @@ class MainActivity : AppCompatActivity() {
         }
     }
     
-    /**
-     * Shows a dialog explaining why the app needs notification permission
-     * and prompts the user to grant it
-     */
-    private fun promptForNotificationPermission() {
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == 
-                PackageManager.PERMISSION_GRANTED) {
-            return  // Permission already granted
-        }
-        
-        MaterialAlertDialogBuilder(this)
-            .setTitle("Enable Notifications")
-            .setMessage("This app provides a convenient login button in the notification bar. Would you like to enable notifications to use this feature?")
-            .setPositiveButton("Enable") { _, _ ->
-                ActivityCompat.requestPermissions(
-                    this,
-                    arrayOf(Manifest.permission.POST_NOTIFICATIONS),
-                    NOTIFICATION_PERMISSION_REQUEST_CODE
-                )
-            }
-            .setNegativeButton("Not Now") { dialog, _ ->
-                dialog.dismiss()
-                Toast.makeText(this, "You can enable notifications later in Settings", Toast.LENGTH_LONG).show()
-            }
-            .setCancelable(false)  // User must make a choice
-            .show()
-    }
-    
     private fun startNotificationService() {
         try {
-            NotificationService.startService(this)
-            Logger.i("MainActivity", "Notification service started")
+            // Check if service is already running
+            if (!sharedPreferences.getBoolean(NOTIFICATION_SERVICE_RUNNING_KEY, false)) {
+                NotificationService.startService(this)
+                // Mark the service as running
+                with(sharedPreferences.edit()) {
+                    putBoolean(NOTIFICATION_SERVICE_RUNNING_KEY, true)
+                    apply()
+                }
+                Logger.i("MainActivity", "Notification service started")
+            } else {
+                Logger.d("MainActivity", "Notification service already running")
+            }
         } catch (e: Exception) {
             Logger.e("MainActivity", "Failed to start notification service", e)
             Toast.makeText(this, "Failed to show notification", Toast.LENGTH_SHORT).show()
@@ -414,6 +470,11 @@ class MainActivity : AppCompatActivity() {
     private fun stopNotificationService() {
         try {
             NotificationService.stopService(this)
+            // Mark the service as stopped
+            with(sharedPreferences.edit()) {
+                putBoolean(NOTIFICATION_SERVICE_RUNNING_KEY, false)
+                apply()
+            }
             Logger.i("MainActivity", "Notification service stopped")
         } catch (e: Exception) {
             Logger.e("MainActivity", "Failed to stop notification service", e)
@@ -422,10 +483,11 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        updateStartLoginButtonState()
-        // Refresh notification when app comes to foreground if auto login is enabled
-        if (sharedPreferences.getBoolean(AUTO_LOGIN_ENABLED_KEY, false)) {
-            checkNotificationPermission()
+        
+        // Make sure UI elements are set up
+        if (::statusTextView.isInitialized && ::startLoginButton.isInitialized) {
+            updateStartLoginButtonState()
+            // Not auto-checking notifications on resume anymore
         }
     }
 }

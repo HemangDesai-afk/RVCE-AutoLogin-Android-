@@ -12,7 +12,7 @@
         android:theme="@style/Theme.RVCE_AutoLogin">
         
         <activity 
-            android:name="com.shogun.rvcelogin.MainActivity"
+            android:name="com.shogun.rvce_autologin.MainActivity"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

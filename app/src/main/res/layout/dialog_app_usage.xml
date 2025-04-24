@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:padding="16dp"
+    android:scrollbars="vertical">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="This app automatically logs you into the RVCE WiFi network."
+            android:textAppearance="?attr/textAppearanceBody1"
+            android:layout_marginBottom="16dp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="1. Enter your username and password and save them."
+            android:textAppearance="?attr/textAppearanceBody2"
+            android:layout_marginBottom="8dp" />
+
+        <ImageView
+            android:layout_width="wrap_content"
+            android:layout_height="150sp"
+            android:src="@drawable/credentials" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="2. Press 'Start Auto Login' to enable the automatic login service."
+            android:textAppearance="?attr/textAppearanceBody2"
+            android:layout_marginBottom="8dp" />
+
+        <ImageView
+            android:layout_width="wrap_content"
+            android:layout_height="150sp"
+            android:src="@drawable/notif" />
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="3. The app will try to log you in every time you connect to the network. So allow notification access"
+            android:textAppearance="?attr/textAppearanceBody2"
+            android:layout_marginBottom="8dp" />
+
+        <ImageView
+            android:layout_width="wrap_content"
+            android:layout_height="150sp"
+            android:src="@drawable/enablenotif" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="4. A notification will appear that allows you to manually trigger login when needed."
+            android:textAppearance="?attr/textAppearanceBody2"
+            android:layout_marginBottom="16dp" />
+
+        <ImageView
+            android:layout_width="wrap_content"
+            android:layout_height="150sp"
+            android:src="@drawable/login" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Ehh... not sure if this is allowed by clg lol"
+            android:textStyle="bold"
+            android:textAppearance="?attr/textAppearanceBody1" />
+
+    </LinearLayout>
+</androidx.core.widget.NestedScrollView>

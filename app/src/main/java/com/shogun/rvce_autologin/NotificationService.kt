@@ -12,7 +12,6 @@ import android.os.IBinder
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import com.shogun.rvce_autologin.utils.Logger
-import com.shogun.rvcelogin.MainActivity
 
 class NotificationService : Service() {
     

@@ -5,7 +5,6 @@ import androidx.work.*
 import androidx.work.Worker
 import androidx.work.WorkerParameters
 import com.shogun.rvce_autologin.utils.Logger
-import com.shogun.rvcelogin.MainActivity
 import okhttp3.*
 import java.io.IOException
 import java.security.SecureRandom
