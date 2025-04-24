@@ -1,47 +1,111 @@
-package com.example.rvce_autologin
+package com.example.rvcelogin
 
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.content.SharedPreferences
 import android.os.Bundle
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
-import com.example.rvce_autologin.ui.theme.RVCE_AutoLoginTheme
+import android.widget.Button
+import android.widget.EditText
+import android.widget.TextView
+import androidx.work.Constraints
+import androidx.work.NetworkType
+import androidx.work.PeriodicWorkRequest
+import androidx.work.WorkManager
+import com.example.rvce_autologin.LogViewActivity
+import com.example.rvce_autologin.R
+import com.example.rvce_autologin.RVCEAutoLoginWorker
+import com.example.rvce_autologin.utils.Logger
+import java.util.concurrent.TimeUnit
 
-class MainActivity : ComponentActivity() {
+class MainActivity : Activity() {
+
+    private lateinit var usernameEditText: EditText
+    private lateinit var passwordEditText: EditText
+    private lateinit var saveCredentialsButton: Button
+    private lateinit var startLoginButton: Button
+    private lateinit var viewLogsButton: Button
+    private lateinit var statusTextView: TextView
+    private lateinit var sharedPreferences: SharedPreferences
+
+    companion object {
+        const val PREFS_NAME = "RVCE_CREDENTIALS"
+        const val USERNAME_KEY = "USERNAME"
+        const val PASSWORD_KEY = "PASSWORD"
+        const val WORK_TAG = "RVCE_LOGIN_WORK"
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
-        setContent {
-            RVCE_AutoLoginTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
-                        modifier = Modifier.padding(innerPadding)
-                    )
-                }
-            }
+        setContentView(R.layout.main_activity)
+
+        // Initialize the logger
+        Logger.init(applicationContext)
+        Logger.i("MainActivity", "Application started")
+        
+        usernameEditText = findViewById(R.id.usernameEditText)
+        passwordEditText = findViewById(R.id.passwordEditText)
+        saveCredentialsButton = findViewById(R.id.saveCredentialsButton)
+        startLoginButton = findViewById(R.id.startLoginButton)
+        viewLogsButton = findViewById(R.id.viewLogsButton)
+        statusTextView = findViewById(R.id.statusTextView)
+        sharedPreferences = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+        // Load saved credentials
+        loadCredentials()
+
+        saveCredentialsButton.setOnClickListener {
+            saveCredentials()
         }
+
+        startLoginButton.setOnClickListener {
+            startAutoLogin()
+        }
+        
+        viewLogsButton.setOnClickListener {
+            startActivity(Intent(this, LogViewActivity::class.java))
+        }
+        
+        Logger.i("MainActivity", "MainActivity initialized")
     }
-}
 
-@Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
-    )
-}
+    private fun loadCredentials() {
+        val username = sharedPreferences.getString(USERNAME_KEY, "")
+        val password = sharedPreferences.getString(PASSWORD_KEY, "")
+        usernameEditText.setText(username)
+        passwordEditText.setText(password)
+        Logger.d("MainActivity", "Credentials loaded from preferences")
+    }
 
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    RVCE_AutoLoginTheme {
-        Greeting("Android")
+    private fun saveCredentials() {
+        val username = usernameEditText.text.toString()
+        val password = passwordEditText.text.toString()
+
+        with(sharedPreferences.edit()) {
+            putString(USERNAME_KEY, username)
+            putString(PASSWORD_KEY, password)
+            apply()
+        }
+        Logger.i("MainActivity", "Credentials saved")
+        statusTextView.text = "Status: Credentials Saved"
+    }
+
+    private fun startAutoLogin() {
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .build()
+
+        val loginWorkRequest = PeriodicWorkRequest.Builder(
+            RVCEAutoLoginWorker::class.java,
+            40, // Repeat interval
+            TimeUnit.MINUTES
+        )
+            .setConstraints(constraints)
+            .addTag(WORK_TAG)
+            .build()
+
+        WorkManager.getInstance(this).enqueue(loginWorkRequest)
+        Logger.i("MainActivity", "Auto login scheduled (every 40 minutes)")
+        statusTextView.text = "Status: Auto Login Started"
     }
 }
