@@ -8,9 +8,8 @@ import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import android.widget.Button
-import android.widget.EditText
-import android.widget.TextView
+import android.view.Menu
+import android.view.MenuItem
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
@@ -19,6 +18,11 @@ import androidx.work.Constraints
 import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequest
 import androidx.work.WorkManager
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.textfield.TextInputEditText
+import com.google.android.material.textview.MaterialTextView
+import com.google.android.material.appbar.MaterialToolbar
 import com.shogun.rvce_autologin.LogViewActivity
 import com.shogun.rvce_autologin.NotificationService
 import com.shogun.rvce_autologin.R
@@ -28,12 +32,12 @@ import java.util.concurrent.TimeUnit
 
 class MainActivity : AppCompatActivity() {
 
-    private lateinit var usernameEditText: EditText
-    private lateinit var passwordEditText: EditText
-    private lateinit var saveCredentialsButton: Button
-    private lateinit var startLoginButton: Button
-    private lateinit var viewLogsButton: Button
-    private lateinit var statusTextView: TextView
+    private lateinit var usernameEditText: TextInputEditText
+    private lateinit var passwordEditText: TextInputEditText
+    private lateinit var saveCredentialsButton: MaterialButton
+    private lateinit var startLoginButton: MaterialButton
+    private lateinit var statusTextView: MaterialTextView
+    private lateinit var topAppBar: MaterialToolbar
     private lateinit var sharedPreferences: SharedPreferences
     
     companion object {
@@ -42,6 +46,7 @@ class MainActivity : AppCompatActivity() {
         const val PASSWORD_KEY = "PASSWORD"
         const val WORK_TAG = "RVCE_LOGIN_WORK"
         const val AUTO_LOGIN_ENABLED_KEY = "AUTO_LOGIN_ENABLED"
+        const val FIRST_TIME_KEY = "FIRST_TIME"
         private const val NOTIFICATION_PERMISSION_REQUEST_CODE = 100
         private const val FGS_PERMISSION_REQUEST_CODE = 101
     }
@@ -54,19 +59,20 @@ class MainActivity : AppCompatActivity() {
         Logger.init(applicationContext)
         Logger.i("MainActivity", "Application started")
         
-        usernameEditText = findViewById(R.id.usernameEditText)
-        passwordEditText = findViewById(R.id.passwordEditText)
-        saveCredentialsButton = findViewById(R.id.saveCredentialsButton)
-        startLoginButton = findViewById(R.id.startLoginButton)
-        viewLogsButton = findViewById(R.id.viewLogsButton)
-        statusTextView = findViewById(R.id.statusTextView)
-        sharedPreferences = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-
+        // Setup UI elements
+        setupViews()
+        
+        // Setup toolbar
+        setSupportActionBar(topAppBar)
+        
         // Load saved credentials
         loadCredentials()
         
         // Update button state based on credentials availability
         updateStartLoginButtonState()
+        
+        // Show first time dialog if needed
+        checkFirstTimeOpen()
         
         // Ask for notification permission when app starts
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -80,6 +86,23 @@ class MainActivity : AppCompatActivity() {
             checkNotificationPermission()
         }
 
+        // Setup button click listeners
+        setupClickListeners()
+        
+        Logger.i("MainActivity", "MainActivity initialized")
+    }
+    
+    private fun setupViews() {
+        usernameEditText = findViewById(R.id.usernameEditText)
+        passwordEditText = findViewById(R.id.passwordEditText)
+        saveCredentialsButton = findViewById(R.id.saveCredentialsButton)
+        startLoginButton = findViewById(R.id.startLoginButton)
+        statusTextView = findViewById(R.id.statusTextView)
+        topAppBar = findViewById(R.id.topAppBar)
+        sharedPreferences = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    }
+    
+    private fun setupClickListeners() {
         saveCredentialsButton.setOnClickListener {
             saveCredentials()
             updateStartLoginButtonState()
@@ -108,12 +131,51 @@ class MainActivity : AppCompatActivity() {
                 apply()
             }
         }
-        
-        viewLogsButton.setOnClickListener {
-            startActivity(Intent(this, LogViewActivity::class.java))
+    }
+    
+    override fun onCreateOptionsMenu(menu: Menu): Boolean {
+        menuInflater.inflate(R.menu.main_menu, menu)
+        return true
+    }
+    
+    override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        return when (item.itemId) {
+            R.id.action_view_logs -> {
+                startActivity(Intent(this, LogViewActivity::class.java))
+                true
+            }
+            R.id.action_help -> {
+                showAppUsageDialog()
+                true
+            }
+            else -> super.onOptionsItemSelected(item)
         }
-        
-        Logger.i("MainActivity", "MainActivity initialized")
+    }
+    
+    private fun checkFirstTimeOpen() {
+        val isFirstTime = sharedPreferences.getBoolean(FIRST_TIME_KEY, true)
+        if (isFirstTime) {
+            showAppUsageDialog()
+            with(sharedPreferences.edit()) {
+                putBoolean(FIRST_TIME_KEY, false)
+                apply()
+            }
+        }
+    }
+    
+    private fun showAppUsageDialog() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Welcome to RVCE Auto Login")
+            .setMessage(
+                "This app automatically logs you into the RVCE WiFi network." +
+                "\n\n1. Enter your username and password and save them." +
+                "\n\n2. Press 'Start Auto Login' to enable the automatic login service." +
+                "\n\n3. The app will try to log you in every time you connect to the network." +
+                "\n\n4. A notification will appear that allows you to manually trigger login when needed." +
+                "\n\nEnjoy seamless connectivity!"
+            )
+            .setPositiveButton("OK", null)
+            .show()
     }
 
     private fun loadCredentials() {
@@ -150,12 +212,10 @@ class MainActivity : AppCompatActivity() {
      * Shows a dialog informing the user that credentials are required
      */
     private fun showMissingCredentialsDialog() {
-        AlertDialog.Builder(this)
+        MaterialAlertDialogBuilder(this)
             .setTitle("Credentials Required")
             .setMessage("Please enter your username and password, then save them before enabling auto login.")
-            .setPositiveButton("OK") { dialog, _ ->
-                dialog.dismiss()
-            }
+            .setPositiveButton("OK", null)
             .show()
     }
     
@@ -237,7 +297,7 @@ class MainActivity : AppCompatActivity() {
     }
     
     private fun showNotificationPermissionDialog() {
-        AlertDialog.Builder(this)
+        MaterialAlertDialogBuilder(this)
             .setTitle("Permission Required")
             .setMessage("We need notification permission to show the login button in your notification bar. This allows you to log in quickly without opening the app.")
             .setPositiveButton("Grant Permission") { _, _ ->
@@ -323,7 +383,7 @@ class MainActivity : AppCompatActivity() {
             return  // Permission already granted
         }
         
-        AlertDialog.Builder(this)
+        MaterialAlertDialogBuilder(this)
             .setTitle("Enable Notifications")
             .setMessage("This app provides a convenient login button in the notification bar. Would you like to enable notifications to use this feature?")
             .setPositiveButton("Enable") { _, _ ->
