@@ -1,4 +1,4 @@
-package com.example.rvcelogin
+package com.shogun.rvcelogin
 
 import android.Manifest
 import android.app.AlertDialog
@@ -19,11 +19,11 @@ import androidx.work.Constraints
 import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequest
 import androidx.work.WorkManager
-import com.example.rvce_autologin.LogViewActivity
-import com.example.rvce_autologin.NotificationService
-import com.example.rvce_autologin.R
-import com.example.rvce_autologin.RVCEAutoLoginWorker
-import com.example.rvce_autologin.utils.Logger
+import com.shogun.rvce_autologin.LogViewActivity
+import com.shogun.rvce_autologin.NotificationService
+import com.shogun.rvce_autologin.R
+import com.shogun.rvce_autologin.RVCEAutoLoginWorker
+import com.shogun.rvce_autologin.utils.Logger
 import java.util.concurrent.TimeUnit
 
 class MainActivity : AppCompatActivity() {
@@ -65,6 +65,9 @@ class MainActivity : AppCompatActivity() {
         // Load saved credentials
         loadCredentials()
         
+        // Update button state based on credentials availability
+        updateStartLoginButtonState()
+        
         // Ask for notification permission when app starts
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             promptForNotificationPermission()
@@ -79,9 +82,15 @@ class MainActivity : AppCompatActivity() {
 
         saveCredentialsButton.setOnClickListener {
             saveCredentials()
+            updateStartLoginButtonState()
         }
 
         startLoginButton.setOnClickListener {
+            if (!hasValidCredentials()) {
+                showMissingCredentialsDialog()
+                return@setOnClickListener
+            }
+            
             val isEnabled = !sharedPreferences.getBoolean(AUTO_LOGIN_ENABLED_KEY, false)
             
             if (isEnabled) {
@@ -126,6 +135,48 @@ class MainActivity : AppCompatActivity() {
         }
         Logger.i("MainActivity", "Credentials saved")
         statusTextView.text = "Status: Credentials Saved"
+    }
+    
+    /**
+     * Checks if valid credentials exist in shared preferences
+     */
+    private fun hasValidCredentials(): Boolean {
+        val username = sharedPreferences.getString(USERNAME_KEY, "") ?: ""
+        val password = sharedPreferences.getString(PASSWORD_KEY, "") ?: ""
+        return username.isNotEmpty() && password.isNotEmpty()
+    }
+    
+    /**
+     * Shows a dialog informing the user that credentials are required
+     */
+    private fun showMissingCredentialsDialog() {
+        AlertDialog.Builder(this)
+            .setTitle("Credentials Required")
+            .setMessage("Please enter your username and password, then save them before enabling auto login.")
+            .setPositiveButton("OK") { dialog, _ ->
+                dialog.dismiss()
+            }
+            .show()
+    }
+    
+    /**
+     * Updates the state of the Start Auto Login button based on credential presence
+     */
+    private fun updateStartLoginButtonState() {
+        val isAutoLoginEnabled = sharedPreferences.getBoolean(AUTO_LOGIN_ENABLED_KEY, false)
+        val hasCredentials = hasValidCredentials()
+        
+        startLoginButton.isEnabled = hasCredentials || isAutoLoginEnabled
+        
+        if (!hasCredentials && !isAutoLoginEnabled) {
+            startLoginButton.alpha = 0.5f
+            statusTextView.text = "Status: Enter and save credentials first"
+        } else {
+            startLoginButton.alpha = 1.0f
+            if (!isAutoLoginEnabled) {
+                statusTextView.text = "Status: Ready"
+            }
+        }
     }
 
     private fun startAutoLogin() {
@@ -311,6 +362,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        updateStartLoginButtonState()
         // Refresh notification when app comes to foreground if auto login is enabled
         if (sharedPreferences.getBoolean(AUTO_LOGIN_ENABLED_KEY, false)) {
             checkNotificationPermission()

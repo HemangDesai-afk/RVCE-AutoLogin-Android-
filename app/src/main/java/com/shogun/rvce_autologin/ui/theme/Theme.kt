@@ -1,6 +1,5 @@
-package com.example.rvce_autologin.ui.theme
+package com.shogun.rvce_autologin.ui.theme
 
-import android.app.Activity
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme

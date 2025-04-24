@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.example.rvce_autologin">
+    package="com.shogun.rvce_autologin">
 
     <application
         android:allowBackup="true"
@@ -12,7 +12,7 @@
         android:theme="@style/Theme.AppCompat.Light.DarkActionBar">
         
         <activity 
-            android:name="com.example.rvcelogin.MainActivity"
+            android:name="com.shogun.rvcelogin.MainActivity"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -21,13 +21,13 @@
         </activity>
         
         <activity 
-            android:name=".LogViewActivity"
+            android:name="com.shogun.rvce_autologin.LogViewActivity"
             android:label="Application Logs"
             android:theme="@style/Theme.AppCompat.Light.NoActionBar"
             android:exported="false" />
             
         <service
-            android:name=".NotificationService"
+            android:name="com.shogun.rvce_autologin.NotificationService"
             android:enabled="true"
             android:exported="false"
             android:foregroundServiceType="dataSync" />

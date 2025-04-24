@@ -1,4 +1,4 @@
-package com.example.rvce_autologin.ui.theme
+package com.shogun.rvce_autologin.ui.theme
 
 import androidx.compose.ui.graphics.Color
 

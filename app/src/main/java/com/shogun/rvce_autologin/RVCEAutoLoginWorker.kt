@@ -1,11 +1,11 @@
-package com.example.rvce_autologin
+package com.shogun.rvce_autologin
 
 import android.content.Context
 import androidx.work.*
 import androidx.work.Worker
 import androidx.work.WorkerParameters
-import com.example.rvce_autologin.utils.Logger
-import com.example.rvcelogin.MainActivity
+import com.shogun.rvce_autologin.utils.Logger
+import com.shogun.rvcelogin.MainActivity
 import okhttp3.*
 import java.io.IOException
 import java.security.SecureRandom

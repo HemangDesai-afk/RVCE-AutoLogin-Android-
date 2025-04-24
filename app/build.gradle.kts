@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "com.example.rvce_autologin"
+    namespace = "com.shogun.rvce_autologin"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.example.rvce_autologin"
+        applicationId = "com.shogun.rvce_autologin"
         minSdk = 24
         targetSdk = 35
         versionCode = 1

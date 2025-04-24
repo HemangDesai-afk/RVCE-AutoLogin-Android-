@@ -1,4 +1,4 @@
-package com.example.rvce_autologin.utils
+package com.shogun.rvce_autologin.utils
 
 import android.content.Context
 import android.util.Log

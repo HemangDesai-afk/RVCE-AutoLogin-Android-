@@ -1,4 +1,4 @@
-package com.example.rvce_autologin
+package com.shogun.rvce_autologin
 
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.ext.junit.runners.AndroidJUnit4

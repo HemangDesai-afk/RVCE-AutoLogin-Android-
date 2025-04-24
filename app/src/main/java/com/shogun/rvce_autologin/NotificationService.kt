@@ -1,4 +1,4 @@
-package com.example.rvce_autologin
+package com.shogun.rvce_autologin
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -10,8 +10,8 @@ import android.graphics.Color
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
-import com.example.rvce_autologin.utils.Logger
-import com.example.rvcelogin.MainActivity
+import com.shogun.rvce_autologin.utils.Logger
+import com.shogun.rvcelogin.MainActivity
 
 class NotificationService : Service() {
     
@@ -118,8 +118,8 @@ class NotificationService : Service() {
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("RVCE Auto Login")
             .setContentText("Status: $status")
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
-            .setColor(Color.BLUE)
+            .setSmallIcon(R.mipmap.ic_launcher_round)
+//            .setColor(Color.BLUE)
             .setPriority(NotificationCompat.PRIORITY_HIGH) // Use HIGH priority
             .setContentIntent(contentIntent)
             .addAction(android.R.drawable.ic_menu_send, "Login", loginPendingIntent)

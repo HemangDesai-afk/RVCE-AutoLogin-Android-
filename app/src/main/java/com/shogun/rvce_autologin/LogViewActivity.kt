@@ -1,4 +1,4 @@
-package com.example.rvce_autologin
+package com.shogun.rvce_autologin
 
 import android.content.Intent
 import android.os.Bundle
@@ -9,7 +9,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.Toolbar
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.example.rvce_autologin.utils.Logger
+import com.shogun.rvce_autologin.utils.Logger
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 
 class LogViewActivity : AppCompatActivity() {

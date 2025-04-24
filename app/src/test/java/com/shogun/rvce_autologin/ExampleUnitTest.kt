@@ -1,4 +1,4 @@
-package com.example.rvce_autologin
+package com.shogun.rvce_autologin
 
 import org.junit.Test
 
