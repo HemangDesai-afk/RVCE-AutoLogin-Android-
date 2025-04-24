@@ -19,7 +19,7 @@ This repository contains the source code for the RVCE Auto Login Android applica
 ### 1. Clone the Repository
 Using Git:
 ```bash
-git clone https://github.com/your-username/RVCE-Auto-Login.git
+git clone https://github.com:Shogun05/RVCE-AutoLogin-Android.git
 ```
 
 Or download the repository as a ZIP file:
